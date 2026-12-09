@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vlastní web server na VPSLabu</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="WebService.css">
+</head>
+<body>
+
+<div class="band">
+  <div class="band-inner">
+    <p class="eyebrow"><a href="index.html">&larr; Zpět na README</a> · <a href="SSHKeys.html">SSH klíče</a> · návod pro VPSLab</p>
+    <h1 class="title">Vlastní web server</h1>
+    <p class="subtitle">který běží, i když se odhlásíš</p>
+    <p class="lede">Krok za krokem: jak na VPSLabu zpřístupnit složku <code class="path">~/web</code> jako webovou stránku a nastavit ji jako systemd službu, která se sama spustí a sama se zvedne, když spadne.</p>
+    <p class="byline">Zpracoval Tomáš Vaněk</p>
+  </div>
+</div>
+
+<div class="os-warning">
+  <div class="inner">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+    <div>
+      <h2>Kopíruj s rozmyslem</h2>
+      <p>Skoro všechno v tomhle návodu se píše <strong>na serveru</strong> (po přihlášení přes SSH). Všude, kde uvidíš <code class="path">jmeno.prijmeni</code>, dosaď <strong>svoje</strong> uživatelské jméno. Pozor, v adrese webu je místo tečky pomlčka: <code class="path">jmeno-prijmeni.vpslab.cz</code>. Barevný štítek u každého bloku ti řekne, kde příkaz zadat.</p>
+      <div class="legend">
+        <span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.4v8.4H3V3zm9.6 0H21v8.4h-8.4V3zM3 12.6h8.4V21H3v-8.4zm9.6 0H21V21h-8.4v-8.4z"></path></svg>
+          Windows - tvůj počítač
+        </span>
+        <span>
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 10c-1.3 2-2 4.3-2 6.8 0 3.3 2.4 5.2 5.7 5.2s5.7-1.9 5.7-5.2c0-2.5-.7-4.8-2-6.8-1.1-.7-2.3-1-3.7-1s-2.6.3-3.7 1z" fill="currentColor"></path><circle cx="12" cy="6.8" r="3.6" fill="currentColor"></circle><path d="M9.4 12.8c-.6 1.4-.9 3-.9 4.4 0 2.2 1.4 3.6 3.5 3.6s3.5-1.4 3.5-3.6c0-1.4-.3-3-.9-4.4-.8-.5-1.6-.7-2.6-.7s-1.8.2-2.6.7z" style="fill:var(--bg)"></path><circle cx="10.2" cy="6.3" r="0.75" style="fill:var(--bg)"></circle><circle cx="13.8" cy="6.3" r="0.75" style="fill:var(--bg)"></circle><path d="M11.1 8.5h1.8l-.9 1.1z" fill="#f2a93b"></path><ellipse cx="9" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse><ellipse cx="15" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse></svg>
+          Linux - vzdálený server
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+  <nav class="toc" aria-label="Obsah">
+    <p class="toc-label">Obsah</p>
+    <p class="toc-group">Linux obecně</p>
+    <ol>
+      <li><a href="#linux-zaklady">Příkazy, které budeš potřebovat</a></li>
+      <li><a href="#cesty">Cesty a složky</a></li>
+      <li><a href="#sluzby">Služby a systemd</a></li>
+      <li><a href="#porty">Porty a localhost</a></li>
+    </ol>
+    <p class="toc-group">Web server</p>
+    <ol>
+      <li><a href="#princip">Princip</a></li>
+      <li><a href="#krok1">1. Přihlášení</a></li>
+      <li><a href="#krok2">2. Složka ~/web</a></li>
+      <li><a href="#krok3">3. Ruční zkouška</a></li>
+      <li><a href="#krok4">4. Soubor služby</a></li>
+      <li><a href="#krok5">5. Spuštění služby</a></li>
+      <li><a href="#krok6">6. Ověření</a></li>
+      <li><a href="#krok7">7. Úpravy webu</a></li>
+      <li><a href="#chyby">Časté chyby</a></li>
+      <li><a href="#bonus">Bonus</a></li>
+      <li><a href="#cviceni">Vyzkoušej si sám</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <div class="part-divider">
+      <p class="part-label">Část 1</p>
+      <h2>Linux obecně</h2>
+      <p>Rychlé opakování z <a href="SSHKeys.html">návodu na SSH klíče</a> a pár nových věcí. Všechno, co tu zmíníme, pak ve druhé části opravdu použiješ - ať víš, co který příkaz dělá, a nekopíruješ je naslepo.</p>
+    </div>
+
+    <section id="linux-zaklady">
+      <h2>Příkazy, které budeš potřebovat</h2>
+      <p>Na serveru nemáš myš ani okna, jen terminál. Tyhle příkazy budeš v návodu potkávat pořád dokola:</p>
+
+      <div class="cmd-table">
+        <code class="path">pwd</code><span>Vypíše, ve které složce právě jsi (anglicky „print working directory“).</span>
+        <code class="path">ls</code><span>Vypíše obsah aktuální složky. <code class="path">ls -l</code> přidá podrobnosti (práva, vlastník, velikost), <code class="path">ls -la</code> ukáže i skryté soubory začínající tečkou.</span>
+        <code class="path">ls cesta</code><span>Vypíše obsah jiné složky, aniž bys do ní musel chodit - třeba <code class="path">ls /etc/systemd/system</code>.</span>
+        <code class="path">cd slozka</code><span>Vejdeš do složky. <code class="path">cd ..</code> o patro výš, <code class="path">cd</code> nebo <code class="path">cd ~</code> zpátky domů.</span>
+        <code class="path">nano soubor</code><span>Otevře soubor v textovém editoru (a když neexistuje, vytvoří ho). Uložíš <kbd>Ctrl+O</kbd> → <kbd>Enter</kbd>, zavřeš <kbd>Ctrl+X</kbd>.</span>
+        <code class="path">cat soubor</code><span>Vypíše obsah souboru na obrazovku - rychlá kontrola, že je v něm to, co čekáš.</span>
+        <code class="path">sudo příkaz</code><span>Spustí příkaz s právy správce (roota). Potřebuješ ho na všechno ve složce <code class="path">/etc</code> a na ovládání služeb.</span>
+        <code class="path">rm soubor</code><span>Smaže soubor. Natrvalo, žádný koš.</span>
+        <code class="path">mv zdroj cil</code><span>Přesune nebo přejmenuje soubor.</span>
+        <code class="path">sudo apt update</code><span>Stáhne aktuální seznam programů (balíčků), které jde nainstalovat. Spouštěj vždy před instalací.</span>
+        <code class="path">sudo apt install balicek</code><span>Nainstaluje program. V návodu takhle nainstaluješ git.</span>
+        <code class="path">curl adresa</code><span>Stáhne webovou stránku a vypíše ji do terminálu - takový „prohlížeč bez obrázků“. Ideální na test, jestli web odpovídá.</span>
+        <code class="path">prikaz | grep text</code><span>Z výstupu příkazu nechá jen řádky obsahující „text“.</span>
+      </div>
+
+      <div class="callout"><strong>Tip:</strong> <kbd>Tab</kbd> doplní název souboru nebo složky, <kbd>↑</kbd> vrátí předchozí příkaz a <kbd>Ctrl+C</kbd> zastaví, co právě běží. To poslední budeš potřebovat v kroku 3.</div>
+    </section>
+
+    <section id="cesty">
+      <h2>Cesty a složky</h2>
+      <p>Linux nemá disky <code class="path">C:\</code> a <code class="path">D:\</code>. Všechno visí na jednom stromu, který začíná v kořeni <code class="path">/</code>, a složky se oddělují obyčejným lomítkem <code class="path">/</code> (ne zpětným jako ve Windows). Pro tenhle návod tě zajímají dvě místa:</p>
+
+      <div class="fs-tree">/
+├── home/
+│   └── jmeno.prijmeni/         <span class="m">← tvoje domovská složka, zkratka ~</span>
+│       └── <span class="hl">web/</span>                    <span class="m">← tady jsou soubory tvého webu</span>
+│           └── index.html
+└── etc/
+    └── systemd/
+        └── system/             <span class="m">← tady se nastavují služby</span>
+            └── <span class="hl">web-jmeno.prijmeni.service</span></div>
+
+      <div class="cmd-table">
+        <code class="path">/home/jmeno.prijmeni/web</code><span><strong>Absolutní cesta</strong> - začíná lomítkem, tedy od kořene. Funguje odkudkoliv.</span>
+        <code class="path">~/web</code><span>Totéž, jen kratší: <code class="path">~</code> znamená tvoji domovskou složku <code class="path">/home/jmeno.prijmeni</code>.</span>
+        <code class="path">web</code><span><strong>Relativní cesta</strong> - bez lomítka na začátku, počítá se od složky, kde právě stojíš. Z domovské složky vede do <code class="path">~/web</code>, odjinud ale nikam.</span>
+        <code class="path">..</code><span>Nadřazená složka. Z <code class="path">~/web</code> tě <code class="path">cd ..</code> vrátí do <code class="path">~</code>.</span>
+      </div>
+
+      <div class="callout"><strong>Pozor na <code class="path">~</code> v nastavení:</strong> v terminálu zkratka <code class="path">~</code> funguje, ale v souboru služby (krok 4) ne. Tam vždy piš celou cestu <code class="path">/home/jmeno.prijmeni/web</code>.</div>
+
+      <p class="note">Ve složce <code class="path">/home/jmeno.prijmeni</code> jsi vlastník, takže v ní můžeš všechno. Složka <code class="path">/etc</code> patří rootovi, proto do ní budeš zapisovat přes <code class="path">sudo</code>.</p>
+    </section>
+
+    <section id="sluzby">
+      <h2>Služby a systemd</h2>
+      <p>Když v terminálu spustíš program a pak se odhlásíš, program se ukončí. Web ale má běžet pořád. Na to má Linux <strong>služby</strong> (services): programy, které běží na pozadí nezávisle na tom, jestli je někdo přihlášený.</p>
+      <p>O služby se stará program <strong>systemd</strong>. Každá služba má svůj popis v textovém souboru s koncovkou <code class="path">.service</code>, kterému se říká <strong>unit</strong>. Vlastní služby se ukládají do <code class="path">/etc/systemd/system</code>. Systemd z něj ví, co spustit, pod jakým uživatelem, v jaké složce a co dělat, když program spadne.</p>
+      <p>Službu ovládáš příkazem <code class="path">systemctl</code>:</p>
+
+      <div class="cmd-table">
+        <code class="path">systemctl status sluzba</code><span>Jestli služba běží, a posledních pár řádků, co vypsala. Ukončíš klávesou <kbd>Q</kbd>.</span>
+        <code class="path">sudo systemctl start sluzba</code><span>Spustí službu teď hned.</span>
+        <code class="path">sudo systemctl stop sluzba</code><span>Zastaví službu.</span>
+        <code class="path">sudo systemctl restart sluzba</code><span>Zastaví a znovu spustí - třeba po změně nastavení.</span>
+        <code class="path">sudo systemctl enable sluzba</code><span>Zapne automatické spouštění po restartu serveru. <code class="path">enable --now</code> ji navíc rovnou spustí.</span>
+        <code class="path">sudo systemctl disable sluzba</code><span>Vypne automatické spouštění.</span>
+        <code class="path">sudo systemctl daemon-reload</code><span>Řekne systemd, ať si znovu načte soubory <code class="path">.service</code>. <strong>Nutné po každé úpravě</strong> souboru služby.</span>
+        <code class="path">journalctl -u sluzba</code><span>Vypíše logy (záznamy) služby - první místo, kam se dívat, když něco nefunguje.</span>
+      </div>
+
+      <div class="callout"><strong>Už jsi to viděl:</strong> v návodu na SSH klíče jsi spouštěl <code class="path">systemctl status ssh</code>. SSH server je taky jen služba, úplně stejná jako ta, kterou si teď vytvoříš.</div>
+    </section>
+
+    <section id="porty">
+      <h2>Porty a localhost</h2>
+      <p>Na jednom serveru může běžet spousta programů, co poslouchají na síti: SSH, web, databáze... Aby se nepletly, každý poslouchá na jiném <strong>portu</strong>, což je číslo od 1 do 65535. Adresa serveru je jako adresa domu, port jako číslo bytu.</p>
+
+      <div class="cmd-table">
+        <code class="path">22</code><span>SSH - přes něj se přihlašuješ.</span>
+        <code class="path">80</code><span>Běžný web (HTTP) - <strong>na tomhle portu poběží tvůj web server</strong>.</span>
+        <code class="path">443</code><span>Šifrovaný web (HTTPS). O ten se starat nemusíš - viz rámeček níže.</span>
+        <code class="path">localhost</code><span>Znamená „tenhle počítač“. <code class="path">curl http://localhost</code> spuštěný na serveru se zeptá serveru sám sebe.</span>
+      </div>
+
+      <div class="callout"><strong>Odkud se bere HTTPS:</strong> tvůj web bude na adrese <code class="path">https://jmeno-prijmeni.vpslab.cz</code>. Šifrování (to „s“ v https a zámeček v prohlížeči) za tebe řeší VPSLab: návštěvu přijme on a pošle ji dál na port 80 tvého serveru. Ty tedy spouštíš obyčejný HTTP server na portu 80 a HTTPS certifikát neřešíš.</div>
+
+      <div class="callout"><strong>Porty pod 1024 jsou privilegované:</strong> otevřít je smí jen root. Obyčejný program spuštěný pod tvým účtem na port 80 nedosáhne a skončí chybou <code class="path">Permission denied</code>. Proto v kroku 3 použiješ <code class="path">sudo</code> a v kroku 4 dáš službě jedno konkrétní oprávnění navíc. Jeden port navíc může v jednu chvíli používat jen jeden program - jestli už na portu 80 něco běží, zjistíš příkazem <code class="path">sudo ss -tlnp | grep :80</code>.</div>
+    </section>
+
+    <div class="part-divider">
+      <p class="part-label">Část 2</p>
+      <h2>Web server</h2>
+      <p>Teď to všechno dáme dohromady: do <code class="path">~/web</code> dáme stránku, vyzkoušíme ji ručně a pak z ní uděláme službu, která poběží sama.</p>
+    </div>
+
+    <section id="princip">
+      <h2>Princip</h2>
+      <p>Jako web server použijeme modul <code class="path">http.server</code>, který je v Pythonu rovnou zabudovaný - nic se nemusí instalovat. Umí jednu věc: vzít složku a poslat její soubory každému, kdo si o ně řekne přes prohlížeč.</p>
+
+      <figure class="diagram" aria-label="Prohlížeč na tvém počítači otevře https adresu, VPSLab ji předá na port 80 tvého serveru, služba spuštěná systemd odpoví soubory ze složky web">
+        <div class="machine">
+          <div class="machine-head">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>
+            Tvůj počítač
+            <span class="host">prohlížeč</span>
+          </div>
+          <div class="file">
+            <div class="file-name">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              jmeno-prijmeni.vpslab.cz
+            </div>
+            <p class="file-note">https:// - šifrování řeší VPSLab</p>
+          </div>
+        </div>
+
+        <div class="transfer" aria-hidden="true">
+          <span class="line"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+          <span>→ :80</span>
+        </div>
+
+        <div class="machine">
+          <div class="machine-head">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg>
+            Server
+            <span class="host">vpslab.cz</span>
+          </div>
+          <div class="file priv">
+            <div class="file-name">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M12 2v2M12 22v-2M17 20.66l-1-1.73M11 10.27 7 3.34M20.66 17l-1.73-1M3.34 7l1.73 1M14 12h8M2 12h2M20.66 7l-1.73 1M3.34 17l1.73-1M17 3.34l-1 1.73M11 13.73l-4 6.93"/></svg>
+              web-jmeno.prijmeni.service
+            </div>
+            <p class="file-note">systemd ji drží při životě, i když se odhlásíš</p>
+          </div>
+          <div class="file">
+            <div class="file-name">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>
+              python3 -m http.server 80
+            </div>
+            <p class="file-note">Samotný web server, který služba spouští</p>
+          </div>
+          <div class="file">
+            <div class="file-name">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              /home/jmeno.prijmeni/web
+            </div>
+            <p class="file-note">Odtud se posílají soubory, hlavně <code class="path">index.html</code></p>
+          </div>
+        </div>
+      </figure>
+
+      <p><strong class="priv">Služba</strong> je to, co z obyčejného příkazu dělá web, který běží pořád. Bez ní by web zhasl ve chvíli, kdy zavřeš terminál.</p>
+    </section>
+
+    <section id="krok1">
+      <h2><span class="num">1</span>Přihlášení na server</h2>
+      <div class="step">
+        <p class="note">Jako vždy z PowerShellu na svém počítači. Pokud máš nastavený <a href="SSHKeys.html">SSH klíč</a>, heslo nezadáváš.</p>
+        <div class="codeblock" data-lang="powershell">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">ssh</span> jmeno.prijmeni@vpslab.cz</pre>
+        </div>
+        <p class="note">Od teď jsi na serveru. Ověř si, kde stojíš:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">pwd</span></pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><strong>/home/jmeno.prijmeni</strong></pre>
+        </div>
+        <p class="note">Po přihlášení jsi vždycky ve své domovské složce, tedy v <code class="path">~</code>.</p>
+      </div>
+    </section>
+
+    <section id="krok2">
+      <h2><span class="num">2</span>Složka ~/web</h2>
+      <div class="step">
+        <p class="note">Složku <code class="path">web</code> máš na VPSLabu vytvořenou automaticky, nemusíš ji zakládat. Vejdi do ní a podívej se, co obsahuje:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">cd</span> ~/web
+<span class="k">ls</span></pre>
+        </div>
+        <p class="note">Teď potřebuješ do složky dostat samotný web, tedy aspoň soubor <code class="path">index.html</code>. Máš dvě možnosti:</p>
+        <div class="cmd-table">
+          <strong>Varianta A</strong><span>Napíšeš jednoduchou stránku přímo na serveru v nano. Rychlé, na vyzkoušení ideální.</span>
+          <strong>Varianta B</strong><span>Stáhneš si na server svůj webový projekt z GitHubu přes git. Lepší, pokud už nějaký web máš.</span>
+        </div>
+        <div class="callout"><strong>Proč zrovna <code class="path">index.html</code>:</strong> když prohlížeč otevře jen adresu bez názvu souboru, web server automaticky pošle <code class="path">index.html</code>. Bez něj by ukázal jen seznam souborů ve složce.</div>
+      </div>
+
+      <div class="step">
+        <h3>Varianta A - vlastní stránka v nano</h3>
+        <p class="note">Pokud <code class="path">ls</code> už ukazuje <code class="path">index.html</code>, můžeš ho použít a jít rovnou na krok 3. Jinak si vytvoř jednoduchou stránku:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">nano</span> index.html</pre>
+        </div>
+        <p class="note">Tady si napiš kód své stránky. Pokud žádný nemáš, můžeš zkopírovat tohle (do nano vložíš pravým tlačítkem myši). Pak ulož <kbd>Ctrl+O</kbd> → <kbd>Enter</kbd> a zavři <kbd>Ctrl+X</kbd>:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>&lt;!doctype html&gt;
+&lt;html lang="cs"&gt;
+&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;title&gt;Můj web&lt;/title&gt;&lt;/head&gt;
+&lt;body&gt;
+  &lt;h1&gt;Ahoj z VPSLabu!&lt;/h1&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+        </div>
+        <p class="note">Zkontroluj, že se soubor uložil:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">cat</span> index.html</pre>
+        </div>
+      </div>
+
+      <div class="git step">
+        <h3>Varianta B - projekt z GitHubu</h3>
+      <p>Psát celý web v nano je otrava. Pokud už máš nějaký webový projekt na GitHubu, můžeš ho na server jednoduše stáhnout pomocí <strong>gitu</strong> - a když ho pak na GitHubu změníš, na server dostaneš novou verzi jedním příkazem.</p>
+
+      <div class="cmd-table">
+        <strong>Git</strong><span>Program, který hlídá historii souborů v projektu a umí je stahovat a nahrávat.</span>
+        <strong>GitHub</strong><span>Web, kde jsou git projekty uložené. Na serveru git běží, GitHub je jen „úložiště“ na internetu.</span>
+        <strong>Repozitář</strong><span>Jeden projekt na GitHubu (anglicky „repository“, zkráceně „repo“).</span>
+        <code class="path">git clone</code><span>Stáhne celý repozitář poprvé.</span>
+        <code class="path">git pull</code><span>Stáhne jen změny od posledního stažení.</span>
+      </div>
+      </div>
+
+      <div class="git step">
+        <h3>B1 Instalace gitu</h3>
+        <p class="note">Na VPSLabu git <strong>není předinstalovaný</strong>. Ověř si to:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">git</span> <span class="f">--version</span></pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><strong>-bash: git: command not found</strong></pre>
+        </div>
+        <p class="note">Nainstaluješ ho přes <code class="path">apt</code>, správce balíčků na Ubuntu/Debianu. Nejdřív <code class="path">apt update</code> stáhne aktuální seznam balíčků, pak <code class="path">apt install</code> nainstaluje git. Obojí potřebuje <code class="path">sudo</code>, protože instalace mění systém:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">sudo</span> apt update
+<span class="k">sudo</span> apt install <span class="f">-y</span> git</pre>
+        </div>
+        <p class="note"><code class="path">-y</code> odpoví „ano“ na otázku, jestli opravdu chceš instalovat. Ve výpisu je hodně řádků, podstatné je, že na konci není nic s <code class="path">E:</code> (error). Pak zkontroluj:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">git</span> <span class="f">--version</span></pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><strong>git version 2.43.0</strong></pre>
+        </div>
+        <p class="aside">Číslo verze se může lišit, důležité je, že git odpověděl.</p>
+      </div>
+
+      <div class="git step">
+        <h3>B2 Najdi adresu repozitáře</h3>
+        <p class="note">Na GitHubu otevři svůj webový projekt, klikni na zelené tlačítko <strong>Code</strong>, vyber záložku <strong>HTTPS</strong> a zkopíruj adresu. Vypadá takhle:</p>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>https://github.com/<strong>tvuj-github-ucet</strong>/<strong>nazev-repa</strong>.git</pre>
+        </div>
+        <p class="note">Je tvůj repozitář <strong>soukromý</strong>? Pak udělej B3, ale místo B4 pokračuj <a href="#git-soukromy">krokem B5</a>.</p>
+        <div class="callout"><strong>Kde má být <code class="path">index.html</code>:</strong> v hlavní složce repozitáře, ne v podsložce. Když na GitHubu otevřeš repo, musíš <code class="path">index.html</code> vidět hned v seznamu souborů. Pokud je v podsložce (třeba <code class="path">src/</code>), musíš v kroku 3 spouštět server z <code class="path">~/web/src</code> a v kroku 4 nastavit <code class="path">WorkingDirectory</code> na <code class="path">/home/jmeno.prijmeni/web/src</code>.</div>
+      </div>
+
+      <div class="git step" id="git-vyprazdni">
+        <h3>B3 Vyprázdni ~/web</h3>
+        <p class="note"><code class="path">git clone</code> umí stahovat jen do <strong>prázdné</strong> složky. Podívej se, co v <code class="path">~/web</code> je - <code class="path">-a</code> ukáže i skryté soubory:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">ls</span> <span class="f">-a</span> ~/web</pre>
+        </div>
+        <p class="note">Pokud vypíše jen <code class="path">.</code> a <code class="path">..</code> (odkazy na složku samotnou a na nadřazenou), je prázdná a jdi dál. Jinak smaž, co tam je - třeba výchozí <code class="path">index.html</code>:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">rm</span> ~/web/index.html</pre>
+        </div>
+        <p class="aside">Máš tam něco, o co nechceš přijít? Místo mazání to přesuň do domovské složky, např. <code class="path">mv ~/web/index.html ~/</code>.</p>
+      </div>
+
+      <div class="git step">
+        <h3>B4 Stažení webu</h3>
+        <p class="note">Vejdi do <code class="path">~/web</code> a naklonuj repozitář. <strong>Tečka na konci je důležitá</strong> - znamená „sem, do aktuální složky“. Bez ní by git vytvořil podsložku <code class="path">~/web/nazev-repa</code> a web by nefungoval:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">cd</span> ~/web
+<span class="k">git</span> clone https://github.com/tvuj-github-ucet/nazev-repa.git .</pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>Cloning into '.'...
+remote: Enumerating objects: 42, done.
+remote: Counting objects: 100% (42/42), done.
+remote: Compressing objects: 100% (30/30), done.
+remote: Total 42 (delta 12), reused 38 (delta 9), pack-reused 0
+<strong>Receiving objects: 100% (42/42), 18.20 KiB | 1.82 MiB/s, done.</strong>
+Resolving deltas: 100% (12/12), done.</pre>
+        </div>
+        <p class="note">Zkontroluj, že je <code class="path">index.html</code> přímo v <code class="path">~/web</code>:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">ls</span> <span class="f">-a</span></pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>.  ..  <strong>.git</strong>  README.md  <strong>index.html</strong>  script.js  style.css</pre>
+        </div>
+        <p class="note">Skrytá složka <code class="path">.git</code> je „paměť“ gitu - díky ní pak funguje <code class="path">git pull</code>. Nemaž ji. Hotovo, pokračuj <a href="#krok3">krokem 3</a>.</p>
+      </div>
+
+      <div class="git step" id="git-soukromy">
+        <h3>B5 Soukromý repozitář</h3>
+        <p class="note">Veřejný repozitář stáhneš bez přihlášení. U soukromého se git zeptá na jméno a heslo - ale <strong>heslo od GitHubu tady nefunguje</strong>, GitHub ho pro git přestal přijímat. Nejjednodušší je přihlásit server ke GitHubu SSH klíčem, stejně jako ses ty přihlašoval na server (<a href="SSHKeys.html#princip">princip</a>). Na serveru vytvoř klíč a vypiš veřejnou část:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">ssh-keygen</span> <span class="f">-t</span> ed25519 <span class="f">-C</span> <span class="s">"jmeno.prijmeni@vpslab"</span>
+<span class="k">cat</span> ~/.ssh/id_ed25519.pub</pre>
+        </div>
+        <p class="note">Řádek začínající <code class="path">ssh-ed25519</code> zkopíruj a na GitHubu ho vlož do <strong>Settings → SSH and GPG keys → New SSH key</strong>. Pak klonuj přes SSH adresu (v tlačítku Code záložka <strong>SSH</strong>):</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">git</span> clone git@github.com:tvuj-github-ucet/nazev-repa.git .</pre>
+        </div>
+        <div class="callout"><strong>Pozor:</strong> tady je to obráceně než v návodu na SSH klíče. Tam byl privátní klíč na tvém počítači a veřejný na serveru. Tady je privátní klíč na <strong>serveru</strong> a veřejný na <strong>GitHubu</strong>, protože tentokrát se připojuje server ke GitHubu. Při prvním připojení odpověz na otázku o „authenticity of host“ <strong>yes</strong>, stejně jako v kroku 1 SSH návodu.</div>
+      </div>
+    </section>
+
+    <section id="krok3">
+      <h2><span class="num">3</span>Ruční zkouška</h2>
+      <div class="step">
+        <p class="note">Než web svěříme systemd, vyzkoušíme, že vůbec funguje. Ze složky <code class="path">~/web</code> spusť (<code class="path">sudo</code> je tu kvůli portu 80, viz <a href="#porty">Porty</a>):</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">sudo</span> <span class="k">python3</span> <span class="f">-m</span> http.server 80</pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><strong>Serving HTTP on 0.0.0.0 port 80 (http://0.0.0.0:80/) ...</strong></pre>
+        </div>
+        <p class="note">Terminál teď „visí“ - to je v pořádku, server běží a čeká. Otevři v prohlížeči na svém počítači <code class="path">https://jmeno-prijmeni.vpslab.cz</code> (s tvým jménem). Měl bys vidět svoji stránku (u varianty A „Ahoj z VPSLabu!“). Pak server zastav klávesami <kbd>Ctrl+C</kbd>.</p>
+        <div class="callout"><strong>Tohle je přesně ten problém:</strong> server běžel, jen dokud byl terminál otevřený. Jakmile zmáčkneš <kbd>Ctrl+C</kbd> nebo se odhlásíš, web zmizí. Proto teď z toho samého příkazu uděláme službu.</div>
+      </div>
+    </section>
+
+    <section id="krok4">
+      <h2><span class="num">4</span>Vytvoř soubor služby</h2>
+      <div class="step">
+        <p class="note">Nejdřív se podívej, jaké služby už v <code class="path">/etc/systemd/system</code> jsou. Ať víš, že tvůj název nekoliduje s cizím:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">ls</span> /etc/systemd/system <span class="f">|</span> <span class="k">grep</span> web</pre>
+        </div>
+        <p class="note">Teď soubor vytvoř. Složka <code class="path">/etc</code> patří rootovi, takže bez <code class="path">sudo</code> by nano soubor neuložilo:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">sudo</span> <span class="k">nano</span> /etc/systemd/system/web-jmeno.prijmeni.service</pre>
+        </div>
+        <p class="note">Vlož do něj tohle a všude <strong>přepiš <code class="path">jmeno.prijmeni</code></strong> na svoje jméno:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">[Unit]</span>
+<span class="f">Description</span>=Web server jmeno.prijmeni
+<span class="f">After</span>=network.target
+
+<span class="k">[Service]</span>
+<span class="f">User</span>=jmeno.prijmeni
+<span class="f">WorkingDirectory</span>=/home/jmeno.prijmeni/web
+<span class="f">AmbientCapabilities</span>=CAP_NET_BIND_SERVICE
+<span class="f">ExecStart</span>=/usr/bin/python3 -m http.server 80
+<span class="f">Restart</span>=always
+<span class="f">RestartSec</span>=3
+
+<span class="k">[Install]</span>
+<span class="f">WantedBy</span>=multi-user.target</pre>
+        </div>
+        <p class="note">Ulož <kbd>Ctrl+O</kbd> → <kbd>Enter</kbd> a zavři <kbd>Ctrl+X</kbd>. Co jednotlivé řádky znamenají:</p>
+        <div class="cmd-table">
+          <code class="path">Description</code><span>Popisek, který uvidíš v <code class="path">systemctl status</code>.</span>
+          <code class="path">After</code><span>Spusť se až po tom, co naběhne síť. Bez sítě by web neměl smysl.</span>
+          <code class="path">User</code><span>Pod kterým uživatelem web poběží. Tvůj účet, ne root - kdyby web někdo napadl, nemá práva správce.</span>
+          <code class="path">WorkingDirectory</code><span>Složka, ve které se příkaz spustí. Stejné jako <code class="path">cd ~/web</code> z kroku 3, jen celou cestou, protože <code class="path">~</code> tu nefunguje.</span>
+          <code class="path">AmbientCapabilities</code><span>Dá programu jediné oprávnění roota: smět otevřít port pod 1024. Díky tomu web běží pod tvým účtem, a přesto na portu 80. Bez tohohle řádku služba spadne na <code class="path">Permission denied</code>.</span>
+          <code class="path">ExecStart</code><span>Příkaz z kroku 3. Program se tu píše celou cestou (<code class="path">/usr/bin/python3</code>), ne jen <code class="path">python3</code>.</span>
+          <code class="path">Restart=always</code><span>Když web spadne, systemd ho po <code class="path">RestartSec</code> sekundách znovu spustí.</span>
+          <code class="path">WantedBy</code><span>Říká, že se má služba spustit při normálním startu serveru. Funguje až po <code class="path">enable</code> v kroku 5.</span>
+        </div>
+        <p class="note">Nakonec zkontroluj, že je v souboru to, co má být:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">cat</span> /etc/systemd/system/web-jmeno.prijmeni.service</pre>
+        </div>
+        <p class="aside">Cestu k Pythonu si můžeš ověřit příkazem <code class="path">which python3</code>. Měl by vypsat <code class="path">/usr/bin/python3</code>.</p>
+      </div>
+    </section>
+
+    <section id="krok5">
+      <h2><span class="num">5</span>Spuštění služby</h2>
+      <div class="step">
+        <p class="note">Systemd o novém souboru zatím neví. Nejdřív ho necháš soubory znovu načíst, pak službu zapneš a rovnou spustíš:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">sudo</span> systemctl daemon-reload
+<span class="k">sudo</span> systemctl enable <span class="f">--now</span> web-jmeno.prijmeni</pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>Created symlink /etc/systemd/system/multi-user.target.wants/web-jmeno.prijmeni.service → /etc/systemd/system/web-jmeno.prijmeni.service.</pre>
+        </div>
+        <p class="note">Ten řádek je potvrzení, že <code class="path">enable</code> prošel - služba se teď spustí i po restartu serveru. Koncovku <code class="path">.service</code> u <code class="path">systemctl</code> psát nemusíš, doplní si ji sám.</p>
+        <p class="note">Podívej se, jestli služba běží:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>systemctl status web-jmeno.prijmeni</pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>● web-jmeno.prijmeni.service - Web server jmeno.prijmeni
+     Loaded: loaded (/etc/systemd/system/web-jmeno.prijmeni.service; <strong>enabled</strong>; vendor preset: enabled)
+     <strong>Active: active (running)</strong> since Wed 2026-12-09 10:20:11 UTC; 4s ago
+   Main PID: 48213 (python3)
+      Tasks: 1 (limit: 4617)
+     Memory: 9.1M
+        CPU: 61ms
+     CGroup: /system.slice/web-jmeno.prijmeni.service
+             └─48213 /usr/bin/python3 -m http.server 80</pre>
+        </div>
+        <p class="note">Hledej dvě věci: <code class="path">enabled</code> (spustí se po restartu) a <code class="path">active (running)</code> (běží teď). Výpis zavřeš klávesou <kbd>Q</kbd>. Když místo toho vidíš <code class="path">failed</code>, mrkni do <a href="#chyby">Častých chyb</a>.</p>
+      </div>
+    </section>
+
+    <section id="krok6">
+      <h2><span class="num">6</span>Ověření</h2>
+      <div class="step">
+        <p class="note">Nejdřív se zeptej přímo ze serveru. Když tohle funguje, web server je v pořádku:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">curl</span> http://localhost</pre>
+        </div>
+        <div class="codeblock" data-lang="output">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre>&lt;!doctype html&gt;
+&lt;html lang="cs"&gt;
+...
+  <strong>&lt;h1&gt;Ahoj z VPSLabu!&lt;/h1&gt;</strong>
+...</pre>
+        </div>
+        <p class="note">Pak se odhlas (<code class="path">exit</code>) a otevři v prohlížeči na svém počítači <code class="path">https://jmeno-prijmeni.vpslab.cz</code>. Web teď běží, i když už na serveru nejsi přihlášený.</p>
+        <div class="callout"><strong>Když <code class="path">curl</code> funguje, ale prohlížeč ne:</strong> web server je v pořádku a problém je cestou. Zkontroluj, že máš v adrese pomlčku místo tečky (<code class="path">jmeno-prijmeni</code>), a když to nepomůže, zeptej se vyučujícího.</div>
+      </div>
+    </section>
+
+    <section id="krok7">
+      <h2><span class="num">7</span>Úpravy webu</h2>
+      <div class="step">
+        <p class="note">Soubory v <code class="path">~/web</code> můžeš měnit kdykoliv. <code class="path">http.server</code> je čte při každé návštěvě znovu, takže po uložení stačí v prohlížeči zmáčknout <kbd>F5</kbd>. Službu restartovat nemusíš.</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">nano</span> ~/web/index.html</pre>
+        </div>
+        <p class="note">Soubory z počítače můžeš nahrávat i přes <code class="path">scp</code> (víc v <a href="SSHKeys.html#bonus">Bonusu u SSH klíčů</a>):</p>
+        <div class="codeblock" data-lang="powershell">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">scp</span> .\index.html .\style.css jmeno.prijmeni@vpslab.cz:~/web/</pre>
+        </div>
+        <div class="callout"><strong>Restart je potřeba jen tehdy,</strong> když měníš soubor služby v <code class="path">/etc/systemd/system</code> (třeba cestu ke složce). Pak vždycky oba příkazy, v tomhle pořadí:<br><code class="path">sudo systemctl daemon-reload</code> a <code class="path">sudo systemctl restart web-jmeno.prijmeni</code></div>
+      </div>
+
+      <div class="git step">
+        <h3>Web z GitHubu (varianta B)</h3>
+        <p class="note">Kdykoliv něco změníš a nahraješ na GitHub (třeba z VS Code na svém počítači), přihlas se na server a stáhni změny:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">cd</span> ~/web
+<span class="k">git</span> pull</pre>
+        </div>
+        <p class="note">Pak v prohlížeči <kbd>F5</kbd>. Na serveru soubory radši neupravuj - kdyby se změnil stejný soubor na serveru i na GitHubu, <code class="path">git pull</code> skončí chybou a budeš to muset řešit ručně. Pravidlo: <strong>upravuješ u sebe, na server jen stahuješ</strong>.</p>
+      </div>
+    </section>
+
+    <section id="chyby">
+      <h2>Časté chyby</h2>
+
+      <div class="error-item">
+        <p class="msg">Active: failed - a nevím proč</p>
+        <p>Vždycky začni logy. Vypíšou posledních 30 řádků, co služba řekla, a skoro vždycky je v nich odpověď:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">journalctl</span> <span class="f">-u</span> web-jmeno.prijmeni <span class="f">-n</span> 30 <span class="f">--no-pager</span></pre>
+        </div>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">OSError: [Errno 98] Address already in use</p>
+        <p>Port už používá jiný program. Buď ti pořád běží ruční zkouška z kroku 3 (najdi terminál a dej <kbd>Ctrl+C</kbd>), nebo port 80 už drží jiný web server (třeba nginx nebo apache). Kdo na něm poslouchá, zjistíš takto:</p>
+        <div class="codeblock" data-lang="bash">
+          <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+          <pre><span class="k">sudo</span> <span class="k">ss</span> <span class="f">-tlnp</span> <span class="f">|</span> <span class="k">grep</span> :80</pre>
+        </div>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">PermissionError: [Errno 13] Permission denied</p>
+        <p>Program se snaží otevřít port 80 bez potřebného oprávnění. Při ruční zkoušce ti chybí <code class="path">sudo</code> na začátku příkazu, u služby chybí v souboru řádek <code class="path">AmbientCapabilities=CAP_NET_BIND_SERVICE</code> (pak nezapomeň na <code class="path">daemon-reload</code> a <code class="path">restart</code>).</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">status=200/CHDIR</p>
+        <p>Systemd nemůže vejít do <code class="path">WorkingDirectory</code>. Nejčastěji je tam překlep ve jméně, nebo jsi napsal <code class="path">~/web</code> místo celé cesty <code class="path">/home/jmeno.prijmeni/web</code>. Ověř cestu přes <code class="path">ls /home/jmeno.prijmeni/web</code>.</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">status=203/EXEC</p>
+        <p>Systemd nenašel program z <code class="path">ExecStart</code>. Zkontroluj cestu přes <code class="path">which python3</code> a v souboru služby použij přesně tu.</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">status=217/USER</p>
+        <p>Uživatel v řádku <code class="path">User=</code> neexistuje - překlep ve jméně. Svoje přesné jméno zjistíš příkazem <code class="path">whoami</code>.</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">[ Error writing ...: Permission denied ]</p>
+        <p>Nano nemohlo uložit soubor do <code class="path">/etc/systemd/system</code>, protože jsi ho otevřel bez <code class="path">sudo</code>. Zavři ho (<kbd>Ctrl+X</kbd>, na otázku o uložení odpověz <kbd>N</kbd>) a otevři znovu přes <code class="path">sudo nano ...</code>.</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">Warning: The unit file ... changed on disk. Run 'systemctl daemon-reload'</p>
+        <p>Upravil jsi soubor služby, ale systemd pořád jede podle staré verze. Spusť <code class="path">sudo systemctl daemon-reload</code> a pak službu restartuj.</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">Unit web-jmeno.prijmeni.service not found</p>
+        <p>Buď jsi zapomněl na <code class="path">daemon-reload</code>, nebo se jméno souboru liší od toho, co píšeš za <code class="path">systemctl</code>. Porovnej s výpisem <code class="path">ls /etc/systemd/system | grep web</code>.</p>
+      </div>
+
+      <div class="git error-item">
+        <p class="msg">fatal: destination path '.' already exists and is not an empty directory</p>
+        <p><code class="path">~/web</code> není prázdná. Zopakuj <a href="#git-vyprazdni">krok B3</a> - <code class="path">ls -a ~/web</code> ti ukáže, co tam zůstalo.</p>
+      </div>
+
+      <div class="git error-item">
+        <p class="msg">remote: Repository not found / Authentication failed</p>
+        <p>Buď je v adrese překlep, nebo je repozitář soukromý. Zkontroluj adresu na GitHubu, případně postupuj podle <a href="#git-soukromy">kroku B5</a>. Heslo od GitHubu git na serveru nepřijme.</p>
+      </div>
+
+      <div class="git error-item">
+        <p class="msg">git pull: Your local changes would be overwritten by merge</p>
+        <p>Upravoval jsi soubory přímo na serveru. Pokud je nepotřebuješ, zahoď je příkazem <code class="path">git restore .</code> a pak znovu <code class="path">git pull</code>. Příště upravuj jen u sebe a nahrávej přes GitHub.</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">Prohlížeč ukazuje „Directory listing for /“</p>
+        <p>Web server běží, ale ve složce chybí <code class="path">index.html</code> - nebo se jmenuje jinak, třeba <code class="path">Index.html</code>. Linux rozlišuje velká a malá písmena.</p>
+      </div>
+
+      <div class="error-item">
+        <p class="msg">502 Bad Gateway / stránka nereaguje</p>
+        <p>VPSLab tvou návštěvu přijal, ale na portu 80 tvého serveru nikdo neodpověděl. Spusť na serveru <code class="path">curl http://localhost</code>. Když neodpoví, služba neběží - koukni na <code class="path">systemctl status</code>. Když odpoví, zkontroluj adresu (pomlčka místo tečky).</p>
+      </div>
+    </section>
+
+    <section id="bonus">
+      <h2>Bonus</h2>
+      <div class="bonus-grid">
+        <div class="bonus-card">
+          <h3>Vypnutí webu</h3>
+          <p><code class="path">stop</code> web zastaví hned, <code class="path">disable</code> zařídí, aby se už nespustil po restartu serveru:</p>
+          <div class="codeblock" data-lang="bash">
+            <div class="bar"><span class="tag"></span><span class="icons"></span></div>
+            <pre><span class="k">sudo</span> systemctl disable <span class="f">--now</span> web-jmeno.prijmeni</pre>
+          </div>
+          <p>Úplné odstranění: smaž soubor přes <code class="path">sudo rm /etc/systemd/system/web-jmeno.prijmeni.service</code> a spusť <code class="path">sudo systemctl daemon-reload</code>.</p>
+        </div>
+
+        <div class="bonus-card">
+          <h3>Proč ne tmux?</h3>
+          <p>Web jde pustit i v <code class="path">tmux</code> (viz <a href="SSHKeys.html#tmux">návod na SSH klíče</a>) a přežije odhlášení. Nepřežije ale restart serveru a když spadne, nikdo ho nezvedne. Služba se postará o obojí - proto se weby a další stálé programy dělají přes systemd.</p>
+        </div>
+
+        <div class="bonus-card">
+          <h3>Editace přes VS Code</h3>
+          <p>S rozšířením <strong>Remote-SSH</strong> otevřeš <code class="path">/home/jmeno.prijmeni/web</code> jako normální projekt a upravuješ soubory přímo na serveru. Po uložení stačí v prohlížeči <kbd>F5</kbd>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="cviceni">
+      <h2>Vyzkoušej si sám</h2>
+      <div class="callout">
+        <p style="margin-bottom:12px;">Ověř si, že rozumíš, co se děje - ne jen že jsi zkopíroval příkazy:</p>
+        <ol style="margin:0; padding-left:20px;">
+          <li>Přidej do <code class="path">~/web</code> druhou stránku <code class="path">o-mne.html</code> a otevři ji v prohlížeči na <code class="path">https://jmeno-prijmeni.vpslab.cz/o-mne.html</code>.</li>
+          <li>Odhlas se ze serveru a ověř, že web pořád běží.</li>
+          <li>Schválně v souboru služby udělej překlep ve <code class="path">WorkingDirectory</code>, udělej <code class="path">daemon-reload</code> a <code class="path">restart</code>. Najdi chybu v <code class="path">systemctl status</code> a pak ji oprav.</li>
+          <li class="git">Pokud máš web na GitHubu: změň v něm u sebe nadpis, nahraj změnu na GitHub a na server ji dostaň přes <code class="path">git pull</code>.</li>
+          <li>Zastav službu a ověř přes <code class="path">curl</code>, že web opravdu neodpovídá. Pak ji zase spusť.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="bezpecnost" class="security">
+      <h2>Bezpečnostní upozornění</h2>
+      <p><strong class="priv">Všechno ve složce <code class="path">~/web</code> vidí celý internet.</strong> Nedávej tam hesla, klíče, osobní údaje ani nic, co by neměl číst nikdo cizí - <code class="path">http.server</code> pošle každý soubor, o který si kdo řekne.</p>
+      <p class="git">Platí to i pro skrytou složku <code class="path">.git</code> - kdokoliv si přes prohlížeč může stáhnout celou historii projektu. Pokud jsi někdy do repozitáře commitnul heslo nebo API klíč, je vidět, i když jsi ho později smazal.</p>
+      <p>Na VPSLabu je všechno logované. Nesahej na služby a soubory ostatních v <code class="path">/etc/systemd/system</code>.</p>
+    </section>
+
+  </main>
+</div>
+
+<footer>made with ❤️ by <a href="https://tomandes.eu/">tomandesmsh</a> · díky <a href="https://github.com/Lukas-Grenar">Lukas-Grenar</a> · pro VPSLab</footer>
+
+<script src="WebService.js"></script>
+
+</body>
+</html>
