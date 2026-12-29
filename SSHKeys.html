@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SSH bez hesla</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cascadia+Mono&amp;family=Ubuntu+Sans:wght@400;500;600;700;800&amp;family=Ubuntu+Sans+Mono:wght@400;600;700&amp;display=swap">
 <link rel="stylesheet" href="SSHKeys.css">
 </head>
 <body>
@@ -13,10 +14,22 @@
 <div class="band">
   <div class="band-inner">
     <p class="eyebrow"><a href="index.html">&larr; Zpět na README</a> · návod pro VPSLab</p>
+    <div class="intro">
     <h1 class="title">SSH klíč místo hesla</h1>
     <p class="subtitle">a další Linuxové vychytávky</p>
     <p class="lede">Krok za krokem pro Windows a PowerShell: jak vygenerovat SSH klíč a přihlašovat se na školní server bez zadávání hesla.</p>
     <p class="byline">Zpracoval Tomáš Vaněk</p>
+    </div>
+    <figure class="windows" aria-label="Příkaz ssh zadáš ve Windows a ocitneš se na linuxovém serveru">
+      <div class="term win">
+        <div class="term-bar">Windows, tvůj počítač</div>
+        <pre>PS C:\Users\jmeno&gt; <span class="cmd">ssh</span> jmeno.prijmeni@vpslab.cz</pre>
+      </div>
+      <div class="term">
+        <div class="term-bar">Linux, vzdálený server</div>
+        <pre><span class="user">jmeno.prijmeni@vpslab</span>:~$ <span class="cursor"></span></pre>
+      </div>
+    </figure>
   </div>
 </div>
 
@@ -26,16 +39,6 @@
     <div>
       <h2>Pozor, ať se neplácáš mezi terminály</h2>
       <p>Některé příkazy spouštíš ve <strong>Windows terminálu / PowerShellu na svém počítači</strong> (jde se připojit na server), jiné až <strong>poté, co jsi přes SSH přihlášený na serveru</strong> - tam server běží na Linuxu a čeká bash příkazy. Spustit linuxový příkaz v PowerShellu (nebo naopak) skončí chybou. Barevný štítek u každého bloku s příkazem ti řekne, kde přesně ho máš zadat.</p>
-      <div class="legend">
-        <span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.4v8.4H3V3zm9.6 0H21v8.4h-8.4V3zM3 12.6h8.4V21H3v-8.4zm9.6 0H21V21h-8.4v-8.4z"></path></svg>
-          Windows - tvůj počítač
-        </span>
-        <span>
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 10c-1.3 2-2 4.3-2 6.8 0 3.3 2.4 5.2 5.7 5.2s5.7-1.9 5.7-5.2c0-2.5-.7-4.8-2-6.8-1.1-.7-2.3-1-3.7-1s-2.6.3-3.7 1z" fill="currentColor"></path><circle cx="12" cy="6.8" r="3.6" fill="currentColor"></circle><path d="M9.4 12.8c-.6 1.4-.9 3-.9 4.4 0 2.2 1.4 3.6 3.5 3.6s3.5-1.4 3.5-3.6c0-1.4-.3-3-.9-4.4-.8-.5-1.6-.7-2.6-.7s-1.8.2-2.6.7z" style="fill:var(--bg)"></path><circle cx="10.2" cy="6.3" r="0.75" style="fill:var(--bg)"></circle><circle cx="13.8" cy="6.3" r="0.75" style="fill:var(--bg)"></circle><path d="M11.1 8.5h1.8l-.9 1.1z" fill="#f2a93b"></path><ellipse cx="9" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse><ellipse cx="15" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse></svg>
-          Linux - vzdálený server
-        </span>
-      </div>
     </div>
   </div>
 </div>
@@ -96,7 +99,7 @@
         <code class="path">exit</code><span>Odhlásí tě ze serveru zpátky na tvůj počítač.</span>
       </div>
 
-      <h3 style="font-family:var(--sans); font-weight:500; font-size:16px; margin:28px 0 12px;">Jak funguje nano</h3>
+      <h3 class="sub">Jak funguje nano</h3>
       <p>Nano je editor textu, co se ti otevře přímo v terminálu - třeba v kroku 4. Žádná myš, žádné tlačítko „Uložit", všechno jde přes klávesnici. Dole na obrazovce ti nano pořád ukazuje, co umí - znak <kbd>^</kbd> tam znamená klávesu <kbd>Ctrl</kbd>.</p>
       <div class="cmd-table">
         <kbd>Ctrl+O</kbd><span>Uloží to, co jsi napsal. Pak ještě stiskni <kbd>Enter</kbd>, aby to potvrdil.</span>

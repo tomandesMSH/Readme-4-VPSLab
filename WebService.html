@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vlastní web server na VPSLabu</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cascadia+Mono&amp;family=Ubuntu+Sans:wght@400;500;600;700;800&amp;family=Ubuntu+Sans+Mono:wght@400;600;700&amp;display=swap">
 <link rel="stylesheet" href="WebService.css">
 </head>
 <body>
@@ -13,10 +14,25 @@
 <div class="band">
   <div class="band-inner">
     <p class="eyebrow"><a href="index.html">&larr; Zpět na README</a> · <a href="SSHKeys.html">SSH klíče</a> · návod pro VPSLab</p>
+    <div class="intro">
     <h1 class="title">Vlastní web server</h1>
     <p class="subtitle">který běží, i když se odhlásíš</p>
     <p class="lede">Krok za krokem: jak na VPSLabu zpřístupnit složku <code class="path">~/web</code> jako webovou stránku a nastavit ji jako systemd službu, která se sama spustí a sama se zvedne, když spadne.</p>
     <p class="byline">Zpracoval Tomáš Vaněk</p>
+    </div>
+    <figure class="windows" aria-label="Služba běží na linuxovém serveru a stránka je vidět v prohlížeči">
+      <div class="term">
+        <div class="term-bar">Linux, vzdálený server</div>
+        <pre><span class="user">jmeno.prijmeni@vpslab</span>:~$ systemctl status web-jmeno.prijmeni
+<span class="user">●</span> Active: <span class="user">active (running)</span>
+
+</pre>
+      </div>
+      <div class="term web">
+        <div class="term-bar">https://jmeno-prijmeni.vpslab.cz</div>
+        <p>Ahoj z VPSLabu!</p>
+      </div>
+    </figure>
   </div>
 </div>
 
@@ -26,16 +42,6 @@
     <div>
       <h2>Kopíruj s rozmyslem</h2>
       <p>Skoro všechno v tomhle návodu se píše <strong>na serveru</strong> (po přihlášení přes SSH). Všude, kde uvidíš <code class="path">jmeno.prijmeni</code>, dosaď <strong>svoje</strong> uživatelské jméno. Pozor, v adrese webu je místo tečky pomlčka: <code class="path">jmeno-prijmeni.vpslab.cz</code>. Barevný štítek u každého bloku ti řekne, kde příkaz zadat.</p>
-      <div class="legend">
-        <span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3h8.4v8.4H3V3zm9.6 0H21v8.4h-8.4V3zM3 12.6h8.4V21H3v-8.4zm9.6 0H21V21h-8.4v-8.4z"></path></svg>
-          Windows - tvůj počítač
-        </span>
-        <span>
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 10c-1.3 2-2 4.3-2 6.8 0 3.3 2.4 5.2 5.7 5.2s5.7-1.9 5.7-5.2c0-2.5-.7-4.8-2-6.8-1.1-.7-2.3-1-3.7-1s-2.6.3-3.7 1z" fill="currentColor"></path><circle cx="12" cy="6.8" r="3.6" fill="currentColor"></circle><path d="M9.4 12.8c-.6 1.4-.9 3-.9 4.4 0 2.2 1.4 3.6 3.5 3.6s3.5-1.4 3.5-3.6c0-1.4-.3-3-.9-4.4-.8-.5-1.6-.7-2.6-.7s-1.8.2-2.6.7z" style="fill:var(--bg)"></path><circle cx="10.2" cy="6.3" r="0.75" style="fill:var(--bg)"></circle><circle cx="13.8" cy="6.3" r="0.75" style="fill:var(--bg)"></circle><path d="M11.1 8.5h1.8l-.9 1.1z" fill="#f2a93b"></path><ellipse cx="9" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse><ellipse cx="15" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse></svg>
-          Linux - vzdálený server
-        </span>
-      </div>
     </div>
   </div>
 </div>
@@ -103,12 +109,12 @@
 
       <div class="fs-tree">/
 ├── home/
-│   └── jmeno.prijmeni/         <span class="m">← tvoje domovská složka, zkratka ~</span>
-│       └── <span class="hl">web/</span>                    <span class="m">← tady jsou soubory tvého webu</span>
+│   └── jmeno.prijmeni/   <span class="m">← tvoje domovská složka, zkratka ~</span>
+│       └── <span class="hl">web/</span>          <span class="m">← tady jsou soubory tvého webu</span>
 │           └── index.html
 └── etc/
     └── systemd/
-        └── system/             <span class="m">← tady se nastavují služby</span>
+        └── system/       <span class="m">← tady se nastavují služby</span>
             └── <span class="hl">web-jmeno.prijmeni.service</span></div>
 
       <div class="cmd-table">

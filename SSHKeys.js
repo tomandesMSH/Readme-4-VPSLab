@@ -36,9 +36,9 @@
   var LINUX_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 10c-1.3 2-2 4.3-2 6.8 0 3.3 2.4 5.2 5.7 5.2s5.7-1.9 5.7-5.2c0-2.5-.7-4.8-2-6.8-1.1-.7-2.3-1-3.7-1s-2.6.3-3.7 1z" fill="currentColor"></path><circle cx="12" cy="6.8" r="3.6" fill="currentColor"></circle><path d="M9.4 12.8c-.6 1.4-.9 3-.9 4.4 0 2.2 1.4 3.6 3.5 3.6s3.5-1.4 3.5-3.6c0-1.4-.3-3-.9-4.4-.8-.5-1.6-.7-2.6-.7s-1.8.2-2.6.7z" style="fill:var(--code-bg)"></path><circle cx="10.2" cy="6.3" r="0.75" style="fill:var(--code-bg)"></circle><circle cx="13.8" cy="6.3" r="0.75" style="fill:var(--code-bg)"></circle><path d="M11.1 8.5h1.8l-.9 1.1z" fill="#f2a93b"></path><ellipse cx="9" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse><ellipse cx="15" cy="21.6" rx="1.3" ry="0.7" fill="#f2a93b"></ellipse></svg>';
 
   var OS_BY_LANG = {
-    powershell: {cls:'win', icon:WIN_ICON, label:'Windows'},
-    ini: {cls:'win', icon:WIN_ICON, label:'Windows'},
-    bash: {cls:'linux', icon:LINUX_ICON, label:'Linux'}
+    powershell: {cls:'win', icon:WIN_ICON, label:'Windows, tvůj počítač'},
+    ini: {cls:'win', icon:WIN_ICON, label:'Windows, tvůj počítač'},
+    bash: {cls:'linux', icon:LINUX_ICON, label:'Linux, server'}
   };
 
   document.querySelectorAll('.codeblock').forEach(function(block){
@@ -53,7 +53,7 @@
       tag.innerHTML = '<span class="output-tag">Výstup</span>';
       return;
     }
-    var os = OS_BY_LANG[lang] || {cls:'win', icon:WIN_ICON, label:'Windows'};
+    var os = OS_BY_LANG[lang] || {cls:'win', icon:WIN_ICON, label:'Windows, tvůj počítač'};
     tag.innerHTML = '<span class="os-badge ' + os.cls + '">' + os.icon + '<span>' + os.label + '</span></span>';
 
     var copyBtn = document.createElement('button');
